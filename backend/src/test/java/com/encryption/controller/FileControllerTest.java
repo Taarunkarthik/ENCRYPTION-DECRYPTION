@@ -56,7 +56,7 @@ public class FileControllerTest {
         String passphrase = "securepassword123";
         String fileId = "file-123";
 
-        when(fileService.encryptAndUploadFileStream(any(), anyString(), anyString(), anyString())).thenReturn(fileId);
+        when(fileService.encryptAndUploadFileStream(any(), anyString(), anyString(), anyString(), anyBoolean())).thenReturn(fileId);
 
         mockMvc.perform(multipart("/api/encrypt")
                 .file(file)

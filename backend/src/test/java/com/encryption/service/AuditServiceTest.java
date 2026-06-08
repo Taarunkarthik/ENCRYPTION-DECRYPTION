@@ -53,7 +53,7 @@ public class AuditServiceTest {
 
     @Test
     void getAuditLogs_Success() throws Exception {
-        String userId = "user-1";
+        String userId = "00000000-0000-0000-0000-000000000001";
         AuditLogDTO log = new AuditLogDTO("id-1", userId, "ENCRYPT", "test.txt", 100L, "2023-01-01T00:00:00Z");
         String jsonResponse = objectMapper.writeValueAsString(new AuditLogDTO[]{log});
 
@@ -69,7 +69,7 @@ public class AuditServiceTest {
 
     @Test
     void getAuditLogs_Empty() throws Exception {
-        String userId = "user-2";
+        String userId = "00000000-0000-0000-0000-000000000002";
         when(supabaseClient.queryRecords(eq("audit_logs"), anyString())).thenReturn("[]");
 
         List<AuditLogDTO> results = auditService.getAuditLogs(userId, false);

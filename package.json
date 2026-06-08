@@ -4,10 +4,10 @@
   "description": "Root management for Encryption/Decryption project",
   "scripts": {
     "dev:frontend": "cd frontend && npm run dev",
-    "dev:backend": "cd backend && mvnw.cmd spring-boot:run",
+    "dev:backend": "node -e \"const { execSync } = require('child_process'); try { execSync('cd backend && mvnw.cmd spring-boot:run', { stdio: 'inherit' }); } catch { execSync('cd backend && ./mvnw spring-boot:run', { stdio: 'inherit' }); }\"",
     "dev": "start npm run dev:frontend & start npm run dev:backend",
     "install:frontend": "cd frontend && npm install",
-    "build:backend": "cd backend && mvnw.cmd clean package",
+    "build:backend": "node -e \"const { execSync } = require('child_process'); try { execSync('cd backend && mvnw.cmd clean package', { stdio: 'inherit' }); } catch { execSync('cd backend && ./mvnw clean package', { stdio: 'inherit' }); }\"",
     "build:frontend": "cd frontend && npm run build"
   },
   "keywords": [],
