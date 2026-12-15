@@ -198,12 +198,10 @@ public class FileController {
             @RequestBody java.util.Map<String, Object> payload,
             Authentication authentication) {
         try {
-            String userId = (authentication != null) ? authentication.getName() : "anonymous-user";
-            
-            // Allow explicit userId for signup events where JWT might not be available yet
-            if ("anonymous-user".equals(userId) && payload.containsKey("userId")) {
-                userId = (String) payload.get("userId");
+            if (authentication == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
             }
+            String userId = authentication.getName();
 
             String action = (String) payload.getOrDefault("action", "UNKNOWN_ACTION");
             String resource = (String) payload.getOrDefault("resource", "SYSTEM");

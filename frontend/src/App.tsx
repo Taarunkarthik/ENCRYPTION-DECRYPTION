@@ -1,5 +1,5 @@
 
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import DashboardPage from './pages/DashboardPage';
 import TextEncryptionPage from './pages/TextEncryptionPage';
 import TextDecryptionPage from './pages/TextDecryptionPage';
@@ -68,13 +68,14 @@ function App() {
           <Route path="/" element={<ProtectedRoute><MainLayout><DashboardPage /></MainLayout></ProtectedRoute>} />
           <Route path="/text-encrypt" element={<ProtectedRoute><MainLayout><TextEncryptionPage /></MainLayout></ProtectedRoute>} />
           <Route path="/text-decrypt" element={<ProtectedRoute><MainLayout><TextDecryptionPage /></MainLayout></ProtectedRoute>} />
-          <Route path="/file-encrypt" element={<ProtectedRoute><MainLayout><FileEncryptionPage /></MainLayout></ProtectedRoute>} />
-          <Route path="/file-decrypt" element={<ProtectedRoute><MainLayout><FileDecryptionPage /></MainLayout></ProtectedRoute>} />
+          <Route path="/file-encrypt" element={<ProtectedRoute authOnly><MainLayout><FileEncryptionPage /></MainLayout></ProtectedRoute>} />
+          <Route path="/file-decrypt" element={<ProtectedRoute authOnly><MainLayout><FileDecryptionPage /></MainLayout></ProtectedRoute>} />
           <Route path="/sign-file" element={<ProtectedRoute><MainLayout><SignFilePage /></MainLayout></ProtectedRoute>} />
           <Route path="/verify-signature" element={<ProtectedRoute><MainLayout><VerifySignaturePage /></MainLayout></ProtectedRoute>} />
           <Route path="/check-integrity" element={<ProtectedRoute><MainLayout><CheckIntegrityPage /></MainLayout></ProtectedRoute>} />
-          <Route path="/audit-log" element={<ProtectedRoute><MainLayout><AuditLogPage /></MainLayout></ProtectedRoute>} />
+          <Route path="/audit-log" element={<ProtectedRoute authOnly><MainLayout><AuditLogPage /></MainLayout></ProtectedRoute>} />
           <Route path="/support" element={<ProtectedRoute><MainLayout><SupportPage /></MainLayout></ProtectedRoute>} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Router>
     </AuthProvider>

@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.File;
 import java.util.HashMap;
 
 import java.util.Map;
@@ -90,6 +91,29 @@ public class SupabaseClient {
     try (Response response = httpClient.newCall(request).execute()) {
             if (!response.isSuccessful()) {
                 throw new IOException("Failed to upload file: " + response.body().string());
+            }
+        }
+    }
+
+    /** Uploads a temporary encrypted file without copying it into a second byte array. */
+    public void uploadFile(String bucketName, String filePath, File file) throws IOException {
+        ensureConfigured("uploading files");
+        ensureBucketExists(bucketName);
+        String url = supabaseUrl + "/storage/v1/object/" + bucketName + "/" + filePath;
+        RequestBody body = RequestBody.create(MediaType.parse("application/octet-stream"), file);
+
+        Request request = new Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer " + serviceRoleKey)
+            .header("apikey", serviceRoleKey)
+            .header("Content-Type", "application/octet-stream")
+            .post(body)
+            .build();
+
+        try (Response response = httpClient.newCall(request).execute()) {
+            if (!response.isSuccessful()) {
+                String error = response.body() != null ? response.body().string() : response.message();
+                throw new IOException("Failed to upload file: " + error);
             }
         }
     }

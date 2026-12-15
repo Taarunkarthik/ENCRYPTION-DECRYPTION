@@ -1,103 +1,156 @@
-
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Lock, Unlock, FileUp, FileDown, PenTool, ShieldCheck, Activity, ClipboardList, ShieldAlert, ChevronRight } from 'lucide-react';
+import {
+  Activity,
+  ArrowRight,
+  ArrowUpRight,
+  FileDown,
+  FileKey,
+  FileSignature,
+  FileUp,
+  History,
+  LockKeyhole,
+  ShieldCheck,
+  Type,
+} from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+
+const tools = [
+  { to: '/file-encrypt', icon: FileUp, title: 'Encrypt a file', description: 'Lock a file with a passphrase and download the encrypted copy.' },
+  { to: '/file-decrypt', icon: FileDown, title: 'Decrypt a file', description: 'Restore a file using its ID and the passphrase used to protect it.' },
+  { to: '/text-encrypt', icon: Type, title: 'Encrypt text', description: 'Turn a private note into a portable Base64 ciphertext.' },
+  { to: '/text-decrypt', icon: FileKey, title: 'Decrypt text', description: 'Read an encrypted message with its original passphrase.' },
+  { to: '/sign-file', icon: FileSignature, title: 'Sign a file', description: 'Create a digital signature to verify a file’s origin.' },
+  { to: '/verify-signature', icon: ShieldCheck, title: 'Verify a signature', description: 'Check that a signed file has not changed.' },
+  { to: '/check-integrity', icon: Activity, title: 'Check integrity', description: 'Compare a file against its SHA-256 fingerprint.' },
+  { to: '/audit-log', icon: History, title: 'Activity log', description: 'Review recorded encryption and verification activity.' },
+];
 
 const DashboardPage = () => {
+  const { user, isGuest } = useAuth();
+  const visualRef = useRef<HTMLDivElement>(null);
+  const [progress, setProgress] = useState(0);
+  const firstName = user?.email?.split('@')[0];
 
-  const allTools = [
-    { to: "/file-encrypt", icon: FileUp, title: "FILE_ENCRYPTION", desc: "AES-256-GCM authenticated encryption for system assets.", color: "blue" },
-    { to: "/file-decrypt", icon: FileDown, title: "FILE_DECRYPTION", desc: "Cryptographic restoration of original data structures.", color: "blue" },
-    { to: "/text-encrypt", icon: Lock, title: "TEXT_ENCRYPT", desc: "Transformation of raw strings into secure ciphertexts.", color: "blue" },
-    { to: "/text-decrypt", icon: Unlock, title: "TEXT_DECRYPT", desc: "Deciphering secure messages via master passphrase.", color: "blue" },
-    { to: "/sign-file", icon: PenTool, title: "RSA_SIGNING", desc: "Apply digital signatures for origin verification.", color: "blue" },
-    { to: "/verify-signature", icon: ShieldCheck, title: "SIGN_VERIFY", desc: "Validate authenticity of signed system resources.", color: "blue" },
-    { to: "/check-integrity", icon: Activity, title: "INTEGRITY_CHECK", desc: "Checksum verification for data consistency auditing.", color: "blue" },
-    { to: "/audit-log", icon: ClipboardList, title: "AUDIT_RECORDS", desc: "Immutable trail of all cryptographic operations.", color: "blue" },
-  ];
+  useEffect(() => {
+    let frame = 0;
+    const updateScrollState = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+        setProgress(scrollable > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 0);
+        visualRef.current?.style.setProperty('--parallax-y', `${Math.min(window.scrollY * 0.11, 72)}px`);
+      });
+    };
 
-  const tools = allTools;
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    updateScrollState();
+    window.addEventListener('scroll', updateScrollState, { passive: true });
+    window.addEventListener('resize', updateScrollState);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', updateScrollState);
+      window.removeEventListener('resize', updateScrollState);
+    };
+  }, []);
 
   return (
-    <div className="space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-1000">
-      {/* Header Section */}
-      <header className="border-l-4 border-blue-600 pl-8 py-4">
-        <div className="inline-flex items-center gap-2 px-3 py-1 bg-blue-600/10 border border-blue-500/20 text-blue-500 text-[10px] font-bold tracking-[0.3em] uppercase mb-6">
-          <ShieldAlert className="w-3 h-3" />
-          System Status: Operational
-        </div>
-        <h1 className="text-6xl font-black tracking-tighter tech-font mb-4">
-          CORE_<span className="text-blue-500">INFRASTRUCTURE</span>
-        </h1>
-        <p className="text-muted max-w-2xl font-medium leading-relaxed">
-          Centralized command interface for SecureVault's advanced cryptographic suite. 
-          Manage encryption protocols, digital signatures, and integrity audits from a single unified workspace.
-        </p>
-      </header>
-
-      {/* Tools Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {tools.map((tool, idx) => (
-          <Link
-            key={idx}
-            to={tool.to}
-            className="group relative border-card bg-card p-8 transition-all duration-300 hover:border-blue-500/50 hover:bg-blue-600/5 border overflow-hidden"
-          >
-            {/* Background Accent */}
-            <div className="absolute top-0 right-0 p-12 opacity-[0.02] group-hover:opacity-[0.05] transition-opacity">
-              <tool.icon className="w-32 h-32" />
-            </div>
-
-            <div className="relative z-10">
-              <div className="flex items-center justify-between mb-6">
-                <div className="p-3 bg-blue-600/10 border border-blue-500/20 text-blue-500 group-hover:bg-blue-600 group-hover:text-white transition-all">
-                  <tool.icon className="w-6 h-6" />
-                </div>
-                <div className="text-[10px] font-bold text-muted group-hover:text-blue-500/50 transition-colors uppercase tracking-[0.2em]">
-                  Protocol_0{idx + 1}
-                </div>
-              </div>
-              
-              <h2 className="text-xl font-bold tech-font mb-2 group-hover:text-blue-400 transition-colors tracking-tight">
-                {tool.title}
-              </h2>
-              
-              <p className="text-sm text-muted leading-relaxed mb-8 max-w-xs">
-                {tool.desc}
-              </p>
-              
-              <div className="flex items-center gap-2 text-[10px] font-black text-blue-500/40 group-hover:text-blue-500 transition-all uppercase tracking-[0.3em]">
-                INITIALIZE <ChevronRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
-              </div>
-            </div>
-
-            {/* Sharp corner accents */}
-            <div className="absolute top-0 left-0 w-2 h-2 border-t border-l border-card group-hover:border-blue-500/50 transition-colors"></div>
-            <div className="absolute bottom-0 right-0 w-2 h-2 border-b border-r border-card group-hover:border-blue-500/50 transition-colors"></div>
-          </Link>
-        ))}
-      </div>
-
-      {/* Support Banner */}
-      <div className="border-card bg-blue-600/5 p-12 relative overflow-hidden group border">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-blue-600/10 blur-[80px] -mr-32 -mt-32"></div>
-        
-        <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-8">
-          <div>
-            <h3 className="text-2xl font-bold tech-font mb-2 uppercase tracking-tight">Technical Implementation</h3>
-            <p className="text-muted max-w-xl text-sm font-medium">
-              Access deep-level documentation and cryptographic specifications for enterprise-grade integration of our core protocols.
+    <>
+      <div className="scroll-progress" style={{ transform: `scaleX(${progress})` }} aria-hidden="true" />
+      <div className="dashboard-story">
+        <section className="story-hero" aria-labelledby="welcome-title">
+          <div className="hero-copy">
+            <p className="eyebrow"><span className="eyebrow-dot" /> SecureVault / your private workspace</p>
+            <h1 className="hero-title" id="welcome-title">
+              {firstName ? <>Good to have<br />you here, <em>{firstName}.</em></> : <>Privacy should<br /><em>feel effortless.</em></>}
+            </h1>
+            <p className="hero-description">
+              Encrypt files and messages, sign documents, and check their integrity from one calm, straightforward workspace.
             </p>
+            <div className="hero-actions">
+              <Link className="hero-button hero-button-primary" to="/file-encrypt">
+                Encrypt a file <ArrowUpRight size={15} />
+              </Link>
+              <Link className="hero-button hero-button-secondary" to="/text-encrypt">
+                Encrypt a message <ArrowRight size={14} />
+              </Link>
+            </div>
           </div>
-          
-          <Link 
-            to="/support"
-            className="px-8 py-4 bg-blue-600 text-white font-black text-xs uppercase tracking-[0.2em] hover:bg-blue-500 transition-all glow-blue hover:glow-blue-strong active:scale-95"
-          >
-            Request Specs
-          </Link>
-        </div>
+          <div className="hero-visual" ref={visualRef} aria-hidden="true">
+            <div className="vault-plate">
+              <div className="vault-core"><LockKeyhole size={35} strokeWidth={1.25} /></div>
+              <span className="vault-caption">Protected by design</span>
+            </div>
+          </div>
+          <span className="hero-spec">AES-256-GCM&nbsp;&nbsp;·&nbsp;&nbsp;PBKDF2-SHA256</span>
+        </section>
+
+        <section id="tools" aria-labelledby="tools-title">
+          <div className="section-heading">
+            <div>
+              <p className="section-kicker">The workspace</p>
+              <h2 id="tools-title">The right tool, right here.</h2>
+            </div>
+            <p className="section-intro">Choose a task to get started. Your encrypted file ID and passphrase are needed when you come back to decrypt.</p>
+          </div>
+          <div className="tool-list">
+            {tools.map(({ to, icon: Icon, title, description }) => (
+              <Link key={to} to={to} className="tool-card">
+                <span className="tool-icon"><Icon size={17} strokeWidth={1.8} /></span>
+                <span className="tool-copy">
+                  <h3>{title}</h3>
+                  <p>{description}</p>
+                </span>
+                <ArrowUpRight className="tool-arrow" size={15} />
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <section className="workflow-panel" aria-labelledby="workflow-title">
+          <div className="workflow-copy">
+            <p className="section-kicker">A simple flow</p>
+            <h2 id="workflow-title">Keep the key. Keep the file.</h2>
+            <p>Encrypted files are stored separately from your passphrase. Save the downloaded file ID and remember the passphrase you chose.</p>
+          </div>
+          <div className="workflow-steps">
+            <article className="workflow-step">
+              <span className="workflow-step-number">01</span>
+              <h3>Choose</h3>
+              <p>Select the file or text you want to protect.</p>
+            </article>
+            <article className="workflow-step">
+              <span className="workflow-step-number">02</span>
+              <h3>Protect</h3>
+              <p>Set a passphrase and start encryption.</p>
+            </article>
+            <article className="workflow-step">
+              <span className="workflow-step-number">03</span>
+              <h3>Store safely</h3>
+              <p>Keep the file ID and passphrase somewhere secure.</p>
+            </article>
+          </div>
+        </section>
+
+        {isGuest ? (
+          <section className="support-panel" aria-label="Guest workspace information">
+            <div className="support-copy">
+              <h2>Working in guest mode</h2>
+              <p>Text encryption and signature tools are available. Sign in to store and retrieve encrypted files in your own account.</p>
+            </div>
+            <Link className="support-link" to="/login">Sign in <ArrowRight size={15} /></Link>
+          </section>
+        ) : (
+          <section className="support-panel" aria-label="Support">
+            <div className="support-copy">
+              <h2>Need a hand?</h2>
+              <p>Send a question or share feedback with the project team.</p>
+            </div>
+            <Link className="support-link" to="/support">Get support <ArrowRight size={15} /></Link>
+          </section>
+        )}
       </div>
-    </div>
+    </>
   );
 };
 

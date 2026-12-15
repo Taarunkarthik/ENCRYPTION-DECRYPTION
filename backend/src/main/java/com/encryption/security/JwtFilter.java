@@ -73,18 +73,12 @@ public class JwtFilter extends OncePerRequestFilter {
                     .getPayload();
 
                 String userId = claims.getSubject();
-                String role = claims.get("role", String.class);
+                String role = null;
                 
                 // 1. Check app_metadata (Server-side managed roles)
                 Map<?, ?> appMetadata = claims.get("app_metadata", Map.class);
                 if (appMetadata != null && appMetadata.get("role") != null) {
                     role = (String) appMetadata.get("role");
-                }
-                
-                // 2. Check user_metadata (User-side roles - allowed for this project's demo purposes)
-                Map<?, ?> userMetadata = claims.get("user_metadata", Map.class);
-                if (role == null && userMetadata != null && userMetadata.get("role") != null) {
-                    role = (String) userMetadata.get("role");
                 }
                 
                 if (userId != null) {

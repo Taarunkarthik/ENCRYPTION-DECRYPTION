@@ -1,16 +1,14 @@
 {
-  "name": "encryption-decryption-root",
+  "name": "securevault-workspace",
+  "private": true,
   "version": "1.0.0",
-  "description": "Root management for Encryption/Decryption project",
+  "description": "Workspace scripts for the SecureVault React and Spring Boot applications",
   "scripts": {
-    "dev:frontend": "cd frontend && npm run dev",
-    "dev:backend": "node -e \"const { execSync } = require('child_process'); try { execSync('cd backend && mvnw.cmd spring-boot:run', { stdio: 'inherit' }); } catch { execSync('cd backend && ./mvnw spring-boot:run', { stdio: 'inherit' }); }\"",
-    "dev": "start npm run dev:frontend & start npm run dev:backend",
-    "install:frontend": "cd frontend && npm install",
-    "build:backend": "node -e \"const { execSync } = require('child_process'); try { execSync('cd backend && mvnw.cmd clean package', { stdio: 'inherit' }); } catch { execSync('cd backend && ./mvnw clean package', { stdio: 'inherit' }); }\"",
-    "build:frontend": "cd frontend && npm run build"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC"
+    "dev": "node scripts/dev.mjs",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:backend": "node scripts/maven.mjs spring-boot:run",
+    "install:frontend": "npm --prefix frontend install",
+    "build:frontend": "npm --prefix frontend run build",
+    "build:backend": "node scripts/maven.mjs clean package"
+  }
 }

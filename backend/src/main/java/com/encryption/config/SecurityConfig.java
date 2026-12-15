@@ -69,6 +69,12 @@ public class SecurityConfig {
                 )
             )
             .authorizeHttpRequests(authz -> authz
+                .requestMatchers("/api/health", "/api/health/**").permitAll()
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                .requestMatchers(
+                    "/api/encrypt", "/api/decrypt/**", "/api/download-encrypted/**",
+                    "/api/audit-logs", "/api/audit/log"
+                ).authenticated()
                 .anyRequest().permitAll()
             )
             // Filters
