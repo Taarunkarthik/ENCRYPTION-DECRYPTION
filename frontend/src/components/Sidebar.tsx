@@ -1,135 +1,105 @@
-
-import { Link, useLocation } from 'react-router-dom';
-import { 
-  ShieldAlert, 
-  LayoutDashboard, 
-  FileUp, 
-  FileDown, 
-  Type, 
-  FileSignature, 
-  ShieldCheck, 
-  Activity, 
-  History, 
+import { NavLink, Link } from 'react-router-dom';
+import {
+  Activity,
+  Archive,
+  FileDown,
+  FileKey,
+  FileSignature,
+  FileUp,
+  Gauge,
+  History,
+  LayoutDashboard,
+  LockKeyhole,
+  MessageSquareText,
   Settings,
-  ChevronLeft
+  ShieldCheck,
+  Type,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
 interface SidebarProps {
-  onClose?: () => void;
+  isOpen: boolean;
+  onClose: () => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
-  const { role } = useAuth();
+const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
+  const { user, role, isGuest } = useAuth();
   const isAdmin = role?.toLowerCase() === 'admin';
-  const location = useLocation();
+  const accountLabel = isGuest ? 'Guest workspace' : user?.email || 'Signed in';
 
-  const menuItems = [
-    { to: "/", icon: LayoutDashboard, label: "Dashboard" },
-    { to: "/file-encrypt", icon: FileUp, label: "Encrypt File" },
-    { to: "/file-decrypt", icon: FileDown, label: "Decrypt File" },
-    { to: "/text-encrypt", icon: Type, label: "Encrypt Text" },
-    { to: "/text-decrypt", icon: Type, label: "Decrypt Text" },
-    { to: "/sign-file", icon: FileSignature, label: "Sign File" },
-    { to: "/verify-signature", icon: ShieldCheck, label: "Verify Signature" },
-    { to: "/check-integrity", icon: Activity, label: "Integrity Check" },
-    { to: "/audit-log", icon: History, label: "Audit Logs" },
+  const tools = [
+    { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
+    { to: '/file-encrypt', label: 'Encrypt a file', icon: FileUp },
+    { to: '/file-decrypt', label: 'Decrypt a file', icon: FileDown },
+    { to: '/text-encrypt', label: 'Encrypt text', icon: Type },
+    { to: '/text-decrypt', label: 'Decrypt text', icon: FileKey },
+  ];
+  const verification = [
+    { to: '/sign-file', label: 'Sign a file', icon: FileSignature },
+    { to: '/verify-signature', label: 'Verify signature', icon: ShieldCheck },
+    { to: '/check-integrity', label: 'Check integrity', icon: Activity },
+    { to: '/audit-log', label: 'Activity log', icon: History },
   ];
 
+  const links = (items: typeof tools) => items.map(({ to, label, icon: Icon, ...props }) => (
+    <NavLink
+      key={to}
+      to={to}
+      end={props.end}
+      onClick={onClose}
+      className={({ isActive }) => `sidebar-link ${isActive ? 'is-active' : ''}`}
+    >
+      <Icon size={16} strokeWidth={1.8} aria-hidden="true" />
+      <span>{label}</span>
+    </NavLink>
+  ));
+
   return (
-    <div className="w-72 h-full relative bg-[var(--bg-main)] border-r border-sharp flex flex-col z-50">
-      {/* Brand Header */}
-      <div className="p-8 border-b border-sharp bg-gradient-to-b from-blue-600/5 to-transparent flex items-center justify-between">
-        <Link to="/" className="flex items-center gap-3 group">
-          <div className="relative p-2 bg-blue-600/10 border border-blue-500/30 glow-blue">
-            <ShieldAlert className="w-6 h-6 text-blue-400" />
-          </div>
-          <div className="flex flex-col">
-            <span className="text-xl font-bold tracking-tighter tech-font">
-              SECURE<span className="text-blue-500">VAULT</span>
-            </span>
-            <span className="text-[10px] uppercase tracking-[0.3em] text-blue-500/60 font-bold leading-none">Infrastructure</span>
-          </div>
+    <aside className={`workspace-sidebar ${isOpen ? 'is-open' : 'is-closed'}`} aria-label="Main navigation">
+      <div className="sidebar-brand">
+        <Link to="/" onClick={onClose}>
+          <span className="brand-mark"><LockKeyhole size={17} strokeWidth={1.8} /></span>
+          <span>
+            <span className="brand-name">SecureVault</span>
+            <span className="brand-caption">Private workspace</span>
+          </span>
         </Link>
-        
-        {onClose && (
-          <button 
-            onClick={onClose}
-            className="p-2 hover:bg-white/5 text-muted hover:text-blue-400 transition-colors"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-        )}
+        <button className="sidebar-close" type="button" onClick={(event) => { event.preventDefault(); onClose(); }} aria-label="Close navigation">
+          <X size={18} />
+        </button>
       </div>
 
-      {/* Navigation Links */}
-      <nav className="flex-grow py-6 overflow-y-auto custom-scrollbar">
-        <div className="px-4 mb-4">
-          <p className="text-[10px] font-bold text-blue-500/40 uppercase tracking-[0.2em] px-4 mb-2">Main Protocol</p>
-          {menuItems.map((item) => {
-            const isActive = location.pathname === item.to;
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                onClick={onClose}
-                className={`flex items-center gap-4 px-4 py-3 text-sm font-medium transition-all duration-300 group ${
-                  isActive 
-                    ? 'nav-item-active' 
-                    : 'text-muted hover:text-blue-400 hover:bg-blue-600/5'
-                }`}
-              >
-                <item.icon className={`w-5 h-5 transition-colors ${isActive ? 'text-blue-400' : 'group-hover:text-blue-400'}`} />
-                <span className="tech-font">{item.label}</span>
-                {isActive && <div className="ml-auto w-1.5 h-1.5 bg-blue-500 glow-blue"></div>}
-              </Link>
-            );
-          })}
-        </div>
-
+      <nav className="sidebar-nav">
+        <p className="sidebar-label">Workspace</p>
+        {links(tools)}
+        <p className="sidebar-label">Verification</p>
+        {links(verification)}
+        <p className="sidebar-label">More</p>
+        <NavLink to="/support" onClick={onClose} className={({ isActive }) => `sidebar-link ${isActive ? 'is-active' : ''}`}>
+          <MessageSquareText size={16} strokeWidth={1.8} /><span>Help & feedback</span>
+        </NavLink>
         {isAdmin && (
-          <div className="px-4 mb-4">
-            <p className="text-[10px] font-bold text-blue-500/40 uppercase tracking-[0.2em] px-4 mb-2">Admin Control</p>
-            <Link
-              to="/admin/dashboard"
-              onClick={onClose}
-              className={`flex items-center gap-4 px-4 py-3 text-sm font-medium transition-all duration-300 group ${
-                location.pathname === '/admin/dashboard' 
-                  ? 'nav-item-active' 
-                  : 'text-muted hover:text-blue-400 hover:bg-blue-600/5'
-              }`}
-            >
-              <Activity className="w-5 h-5" />
-              <span className="tech-font">System Metrics</span>
-            </Link>
-            <Link
-              to="/admin/users"
-              onClick={onClose}
-              className={`flex items-center gap-4 px-4 py-3 text-sm font-medium transition-all duration-300 group ${
-                location.pathname === '/admin/users' 
-                  ? 'nav-item-active' 
-                  : 'text-muted hover:text-blue-400 hover:bg-blue-600/5'
-              }`}
-            >
-              <Settings className="w-5 h-5" />
-              <span className="tech-font">User Directory</span>
-            </Link>
-            <Link
-              to="/admin/feedback"
-              onClick={onClose}
-              className={`flex items-center gap-4 px-4 py-3 text-sm font-medium transition-all duration-300 group ${
-                location.pathname === '/admin/feedback' 
-                  ? 'nav-item-active' 
-                  : 'text-muted hover:text-blue-400 hover:bg-blue-600/5'
-              }`}
-            >
-              <History className="w-5 h-5" />
-              <span className="tech-font">System Feedback</span>
-            </Link>
-          </div>
+          <>
+            <p className="sidebar-label">Administration</p>
+            <NavLink to="/admin/dashboard" onClick={onClose} className={({ isActive }) => `sidebar-link ${isActive ? 'is-active' : ''}`}>
+              <Gauge size={16} strokeWidth={1.8} /><span>System metrics</span>
+            </NavLink>
+            <NavLink to="/admin/users" onClick={onClose} className={({ isActive }) => `sidebar-link ${isActive ? 'is-active' : ''}`}>
+              <Settings size={16} strokeWidth={1.8} /><span>User directory</span>
+            </NavLink>
+            <NavLink to="/admin/feedback" onClick={onClose} className={({ isActive }) => `sidebar-link ${isActive ? 'is-active' : ''}`}>
+              <Archive size={16} strokeWidth={1.8} /><span>Feedback inbox</span>
+            </NavLink>
+          </>
         )}
       </nav>
-    </div>
+
+      <div className="sidebar-account" title={accountLabel}>
+        <span className="sidebar-account-dot" />
+        <span className="truncate">{accountLabel}</span>
+      </div>
+    </aside>
   );
 };
 

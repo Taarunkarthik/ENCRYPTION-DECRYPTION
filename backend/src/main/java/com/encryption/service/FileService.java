@@ -35,8 +35,6 @@ public class FileService {
         // Generate unique file ID
         String fileId = generateFileId(fileName);
 
-        // TODO: Upload to Supabase Storage
-        // This requires Supabase API integration
         uploadToSupabaseStorage(fileId, encryptedOutput, userId);
 
         return fileId;
@@ -83,18 +81,18 @@ public class FileService {
     public String encryptAndUploadFileStream(InputStream inputStream, String fileName, String passphrase, String userId, boolean isHoneypot, String customFileId) throws Exception {
         aesEncryptionService.validatePassphrase(passphrase);
         String fileId = (customFileId != null) ? customFileId : generateFileId(fileName, isHoneypot);
+        String filePath = storagePath(userId, fileId);
 
         // Process the file
         java.io.File tempFile = java.io.File.createTempFile("enc_", ".tmp");
-        try (java.io.FileOutputStream fos = new java.io.FileOutputStream(tempFile)) {
-            aesEncryptionService.encryptStream(inputStream, fos, passphrase);
+        try {
+            try (java.io.FileOutputStream fos = new java.io.FileOutputStream(tempFile)) {
+                aesEncryptionService.encryptStream(inputStream, fos, passphrase);
+            }
+            supabaseClient.uploadFile(BUCKET_NAME, filePath, tempFile);
+        } finally {
+            java.nio.file.Files.deleteIfExists(tempFile.toPath());
         }
-
-        // Upload the encrypted file
-        byte[] encryptedData = java.nio.file.Files.readAllBytes(tempFile.toPath());
-        supabaseClient.uploadFile(BUCKET_NAME, fileId, encryptedData);
-        
-        tempFile.delete();
         return fileId;
     }
 
@@ -103,23 +101,31 @@ public class FileService {
      */
     public void downloadAndDecryptFileStream(String fileId, String passphrase, String userId, OutputStream outputStream) throws Exception {
         aesEncryptionService.validatePassphrase(passphrase);
-        
+        String sourcePath = storagePath(userId, fileId);
+        java.nio.file.Path decryptedTemp = java.nio.file.Files.createTempFile("dec_", ".tmp");
         try {
-            // Primary attempt
-            try (InputStream encryptedStream = supabaseClient.downloadFileAsStream(BUCKET_NAME, fileId)) {
-                aesEncryptionService.decryptStream(encryptedStream, outputStream, passphrase);
-            }
-        } catch (Exception e) {
-            // Deniable Encryption: Try decoy file if primary fails
-            String decoyFileId = fileId + "_decoy";
             try {
-                try (InputStream decoyStream = supabaseClient.downloadFileAsStream(BUCKET_NAME, decoyFileId)) {
-                    aesEncryptionService.decryptStream(decoyStream, outputStream, passphrase);
+                try (InputStream encryptedStream = supabaseClient.downloadFileAsStream(BUCKET_NAME, sourcePath);
+                     OutputStream decryptedStream = java.nio.file.Files.newOutputStream(decryptedTemp)) {
+                    aesEncryptionService.decryptStream(encryptedStream, decryptedStream, passphrase);
                 }
-            } catch (Exception decoyEx) {
-                // If both fail, throw original exception or a generic one
-                throw e; 
+            } catch (Exception primaryFailure) {
+                // A failed GCM tag can follow partial plaintext output; retry a decoy in a fresh file.
+                java.nio.file.Files.deleteIfExists(decryptedTemp);
+                decryptedTemp = java.nio.file.Files.createTempFile("dec_", ".tmp");
+                String decoyFileId = fileId + "_decoy";
+                try (InputStream decoyStream = supabaseClient.downloadFileAsStream(BUCKET_NAME, storagePath(userId, decoyFileId));
+                     OutputStream decryptedStream = java.nio.file.Files.newOutputStream(decryptedTemp)) {
+                    aesEncryptionService.decryptStream(decoyStream, decryptedStream, passphrase);
+                } catch (Exception decoyFailure) {
+                    throw primaryFailure;
+                }
             }
+            try (InputStream verifiedPlaintext = java.nio.file.Files.newInputStream(decryptedTemp)) {
+                verifiedPlaintext.transferTo(outputStream);
+            }
+        } finally {
+            java.nio.file.Files.deleteIfExists(decryptedTemp);
         }
     }
 
@@ -131,7 +137,7 @@ public class FileService {
         if (!validateFileOwnership(fileId, userId)) {
             throw new IllegalArgumentException("Access denied: You do not own this file");
         }
-        return supabaseClient.downloadFileAsStream(BUCKET_NAME, fileId);
+        return supabaseClient.downloadFileAsStream(BUCKET_NAME, storagePath(userId, fileId));
     }
 
 
@@ -140,14 +146,14 @@ public class FileService {
      */
     private void uploadToSupabaseStorage(String fileId, EncryptedOutput encryptedOutput, String userId) throws Exception {
         byte[] encryptedData = encryptedOutput.toByteArray();
-        supabaseClient.uploadFile(BUCKET_NAME, fileId, encryptedData);
+        supabaseClient.uploadFile(BUCKET_NAME, storagePath(userId, fileId), encryptedData);
     }
 
     /**
      * Downloads encrypted file from Supabase Storage
      */
     private EncryptedOutput downloadFromSupabaseStorage(String fileId, String userId) throws Exception {
-        byte[] encryptedData = supabaseClient.downloadFile(BUCKET_NAME, fileId);
+        byte[] encryptedData = supabaseClient.downloadFile(BUCKET_NAME, storagePath(userId, fileId));
 
         if (encryptedData == null || encryptedData.length < 48) {
             return null; // IV (16) + Salt (16) + GCM Tag (16) minimum
@@ -189,8 +195,15 @@ public class FileService {
      * Validates file ownership (checks if user owns the file)
      */
     public boolean validateFileOwnership(String fileId, String userId) {
-        // TODO: Query Supabase to verify file ownership
-        return true;
+        if (userId == null || fileId == null || !fileId.matches("^(?:encrypted_|hp_)[0-9a-fA-F-]{36}(?:\\.[A-Za-z0-9]{1,10})?\\.bin(?:_decoy)?$")) {
+            return false;
+        }
+        try {
+            UUID.fromString(userId);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     public boolean isHoneypot(String fileId) {
@@ -232,5 +245,12 @@ public class FileService {
             }
         }
         return rawExtension;
+    }
+
+    private String storagePath(String userId, String fileId) {
+        if (!validateFileOwnership(fileId, userId)) {
+            throw new IllegalArgumentException("Invalid file ID or account ID");
+        }
+        return userId + "/" + fileId;
     }
 }

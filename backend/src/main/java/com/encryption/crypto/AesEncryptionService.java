@@ -110,12 +110,12 @@ public class AesEncryptionService {
      */
     public void decryptStream(InputStream inputStream, OutputStream outputStream, String passphrase) throws Exception {
         // Read header: IV + Salt
-        byte[] iv = new byte[ivLength];
-        byte[] salt = new byte[saltLength];
-        
-        if (inputStream.read(iv) != ivLength || inputStream.read(salt) != saltLength) {
+        byte[] header = inputStream.readNBytes(ivLength + saltLength);
+        if (header.length != ivLength + saltLength) {
             throw new IllegalArgumentException("Invalid encrypted file format: missing header");
         }
+        byte[] iv = java.util.Arrays.copyOfRange(header, 0, ivLength);
+        byte[] salt = java.util.Arrays.copyOfRange(header, ivLength, ivLength + saltLength);
 
         SecretKey secretKey = deriveKeyFromPassphrase(passphrase, salt);
         Cipher cipher = Cipher.getInstance(CIPHER_ALGORITHM, "BC");

@@ -1,422 +1,189 @@
-# 🔐 File Encryption & Decryption Web App
+# SecureVault
 
-A full-stack, production-ready file encryption and decryption web application built with **React + Vite**, **Spring Boot 3.x**, **Supabase Auth & Storage**, and **AES-256-GCM encryption**.
+SecureVault is a web workspace for encrypting files and text, signing files, and checking file integrity. The frontend is built with React and Vite; the API is a Spring Boot application that uses Supabase Auth, Storage, and Postgres when configured.
 
-## ✨ Features (MVP)
+## Features
 
-- 🔐 **AES-256-GCM Encryption** with PBKDF2-SHA256 key derivation
-- 📁 **Large File Support** - Stream files up to 5GB without memory exhaustion
-- 🔑 **Supabase Authentication** - Secure email/password login
-- 📊 **Audit Logging** - Track all encryption/decryption operations
-- ✍️ **Digital Signatures** - RSA-SHA256 signing (Detached & Embedded modes)
-- 🛡️ **Admin Console** - Centralized management for system-wide audit logs
-- 👥 **User Management** - Role-based access control (Admin vs User)
-- 👤 **Guest Mode** - Access core tools without an account
-- 📥 **Auto-Download** - Immediate encrypted file download after processing
-- 🎨 **Modern UI** - React with Tailwind CSS
-- 🐳 **Docker Support** - Containerized deployment
+- File encryption and decryption with **AES-256-GCM** and passphrase-derived keys.
+- Text encryption and decryption with copyable Base64 output.
+- Digital file signatures, signature verification, and SHA-256 integrity checks.
+- Per-account storage paths for encrypted files and account-scoped activity logs.
+- Guest access to text and signature tools; an account is required for encrypted file storage.
+- Responsive workspace with light and dark themes.
+- Optional admin pages for account and feedback management.
 
-## 🛠️ Tech Stack
+## Stack
 
-| Component | Technology |
-|-----------|-----------|
-| **Frontend** | React 18 + Vite + Tailwind CSS |
-| **Backend** | Spring Boot 3.x (Java 17) |
-| **Authentication** | Supabase Auth |
-| **Storage** | Supabase Storage (encrypted bucket) |
-| **Encryption** | Bouncy Castle (AES-256-GCM) |
-| **Build** | Maven 3.9 |
-| **Containerization** | Docker + docker-compose |
+| Area | Technology |
+| --- | --- |
+| Frontend | React 19, TypeScript, Vite 8, Tailwind CSS 4, React Router |
+| Backend | Java 21, Spring Boot 3.2, Spring Security, Maven Wrapper |
+| Authentication and storage | Supabase Auth, Supabase Storage, Supabase Postgres |
+| File encryption | AES/GCM/NoPadding, PBKDF2WithHmacSHA256 |
 
-## 📚 Documentation
+## Requirements
 
-- [API Documentation](API_DOCUMENTATION.md)
-- [Security Best Practices](SECURITY_BEST_PRACTICES.md)
-- [Troubleshooting Guide](TROUBLESHOOTING.md)
-- [Project Roadmap](ROADMAP.md)
+- Node.js 20.19+ (or 22.12+) and npm
+- Java 21+
+- A Supabase project for sign-in, file storage, activity logs, and admin pages
 
-## 🚀 Quick Start
+The frontend can start without Supabase credentials. In that mode, account sign-in and file storage are unavailable, while guest text and signature tools remain usable against a running local API.
 
-### Prerequisites
+## Local setup
 
-- Docker & Docker Compose (for containerized setup)
-- OR Java 17+ & Node 20+ (for local development)
-- Supabase account (free tier available at https://supabase.com)
+### 1. Configure the backend
 
-### Option 1: Docker Setup (Recommended)
+Copy the root environment template:
 
-```bash
-# Clone the repository
-git clone <repository-url>
-cd ENCRYPTION-DECRYPTION
-
-# Copy environment template
-cp .env.example .env
-
-# Edit .env with your Supabase credentials
-# SUPABASE_URL=https://your-project.supabase.co
-# SUPABASE_ANON_KEY=your-anon-key
-# SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-# SUPABASE_JWT_SECRET=your-jwt-secret
-
-# Build and start
-docker-compose up --build
+```powershell
+Copy-Item .env.example .env
 ```
 
-Access:
-- **Production Frontend**: https://encryption-decryption-psi.vercel.app
-- **Production Backend**: https://<your-railway-url>/api
-- **Local Frontend**: http://localhost
-- **Local Backend API**: http://localhost:8080/api
-- **Health check**: http://localhost:8080/api/health
+On macOS or Linux, use `cp .env.example .env` instead. Add your Supabase project values to `.env`:
 
-When deploying the frontend container to Railway, set `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_ANON_KEY` on the service. The Nginx entrypoint writes `runtime-config.js` at container start, so changing those values does not require rebuilding the frontend bundle.
-
-### Option 2: Local Development
-
-**Backend:**
-```bash
-cd backend
-mvn clean install
-mvn spring-boot:run
+```dotenv
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_ANON_KEY=your-supabase-anon-key
+SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-role-key
+SUPABASE_JWT_SECRET=your-project-jwt-secret
+CORS_ALLOWED_ORIGINS=http://localhost:5173
 ```
 
-**Frontend:**
+Keep the service role key and JWT secret on the backend. Never put either value in a `VITE_` variable or commit `.env`.
+
+### 2. Configure the frontend
+
+Copy `frontend/.env.example` to `frontend/.env` and fill in the project URL and public anon key:
+
+```powershell
+Copy-Item frontend/.env.example frontend/.env
+```
+
+```dotenv
+VITE_API_URL=http://localhost:8080/api
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
+```
+
+The frontend only needs the public anon key. Restart Vite after changing environment values.
+
+### 3. Set up Supabase
+
+In the Supabase SQL editor, run these files in order:
+
+1. `sql/init.sql` — creates activity and feedback tables.
+2. `sql/admin_setup.sql` — creates protected user profiles and the signup trigger.
+
+The backend creates the private `encrypted_bucket` on the first file upload when the service role key is configured. If you create it manually, keep it private.
+
+To enable admin access, promote a trusted account's `public.profiles.role` to `admin` and set `app_metadata.role` to `admin` on that user's Auth record. The backend trusts `app_metadata`; it does not grant admin access from user-editable metadata. Do this only with a trusted Supabase administrator account.
+
+For local sign-up, adjust the Supabase email confirmation setting to match your project. If confirmation is enabled, users must follow the confirmation link before signing in.
+
+### 4. Install and run
+
+From the repository root:
+
 ```bash
-cd frontend
-npm install
+npm run install:frontend
 npm run dev
 ```
 
-## 📋 API Endpoints
+The combined command starts Vite and the Maven Wrapper. Open [http://localhost:5173](http://localhost:5173). The API health check is at [http://localhost:8080/api/health](http://localhost:8080/api/health).
 
-### Authentication
-All endpoints (except `/api/health`) require JWT token in header: `Authorization: Bearer <token>`
-
-### File Operations
-
-#### Encrypt File
-```bash
-POST /api/encrypt
-Content-Type: multipart/form-data
-
-Parameters:
-  file: <binary file>
-  passphrase: <string (min 8 chars)>
-
-Response:
-{
-  "fileId": "encrypted_<uuid>.bin",
-  "fileName": "original_file.pdf",
-  "fileSizeBytes": 1024000,
-  "message": "File encrypted successfully",
-  "timestamp": 1698000000000
-}
-```
-
-#### Decrypt File
-```bash
-POST /api/decrypt/{fileId}
-Content-Type: application/json
-
-Body:
-{
-  "passphrase": "<string>"
-}
-
-Response: <binary decrypted file>
-```
-
-#### View Audit Logs
-```bash
-GET /api/audit-logs
-
-Response:
-[
-  {
-    "id": "<uuid>",
-    "user_id": "<uuid>",
-    "action": "ENCRYPT",
-    "file_name": "document.pdf",
-    "file_size_bytes": 1024000,
-    "created_at": "2024-01-15T10:30:00Z"
-  }
-]
-```
-
-### Digital Signatures
-
-#### Generate Key Pair
-```bash
-GET /api/signature/generate-keypair
-
-Response:
-{
-  "privateKey": "<base64>",
-  "publicKey": "<base64>",
-  "algorithm": "RSA-2048",
-  "message": "Key pair generated successfully"
-}
-```
-
-#### Sign File
-```bash
-POST /api/signature/sign
-Content-Type: multipart/form-data
-
-Parameters:
-  file: <binary file>
-  privateKey: <base64 string>
-
-Response:
-{
-  "signature": "<base64 detached signature>",
-  "signedFile": "<base64 embedded signed file>",
-  "fileName": "document.pdf",
-  "message": "File signed successfully with embedded signature"
-}
-```
-
-#### Verify Signature
-```bash
-POST /api/signature/verify
-Content-Type: multipart/form-data
-
-Parameters:
-  file: <binary file (original or signed)>
-  signature: <base64 (optional if using signed file)>
-  publicKey: <base64 string>
-
-Response:
-{
-  "valid": true,
-  "verificationMode": "Embedded",
-  "message": "✅ Embedded signature is VALID"
-}
-```
-
-#### Health Check
-```bash
-GET /api/health
-
-Response:
-{
-  "status": "UP",
-  "service": "File Encryption Service"
-}
-```
-
-## 🔒 Security Features
-
-### Encryption
-- **Algorithm**: AES-256-GCM (authenticated encryption)
-- **Key Derivation**: PBKDF2-SHA256 with 100,000 iterations
-- **IV Generation**: Random 16-byte IV per encryption
-- **Authentication Tag**: 128-bit GCM authentication tag
-
-### Storage
-- Encrypted files stored in private Supabase Storage bucket
-- Row-Level Security (RLS) policies prevent unauthorized access
-- File ownership enforced per-user
-
-### Authentication
-- Supabase JWT tokens validated server-side
-- Spring Security integration
-- Stateless session management
-
-### Audit Trail
-- All operations logged to Supabase
-- User ID, action, file name, file size, timestamp recorded
-- RLS policies restrict access to own logs
-
-## 🏗️ Project Structure
-
-```
-ENCRYPTION-DECRYPTION/
-├── backend/
-│   ├── src/main/java/com/encryption/
-│   │   ├── config/              # Security & Crypto config
-│   │   ├── controller/          # REST endpoints
-│   │   ├── service/             # Business logic
-│   │   ├── crypto/              # AES encryption
-│   │   ├── security/            # JWT filter
-│   │   ├── audit/               # Audit logging
-│   │   ├── dto/                 # Request/Response models
-│   │   └── exception/           # Error handling
-│   ├── pom.xml
-│   └── Dockerfile
-├── frontend/
-│   ├── src/
-│   │   ├── pages/               # Login, Dashboard, Encrypt, Decrypt
-│   │   ├── components/          # Reusable UI components
-│   │   ├── services/            # Supabase & API clients
-│   │   ├── hooks/               # Custom React hooks (useAuth)
-│   │   └── styles/              # Tailwind CSS
-│   ├── package.json
-│   ├── vite.config.ts
-│   └── Dockerfile
-├── sql/
-│   └── init.sql                 # Supabase table setup
-├── docker-compose.yml
-├── .env.example
-└── README.md
-```
-
-## 🔧 Configuration
-
-### Environment Variables
-
-Create `.env` from `.env.example`:
+You can also run each service in its own terminal:
 
 ```bash
-# Supabase
-SUPABASE_URL=https://your-project.supabase.co
-SUPABASE_ANON_KEY=your-anon-key
-SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-SUPABASE_JWT_SECRET=your-jwt-secret
-
-# Server
-SERVER_PORT=8080
-CORS_ALLOWED_ORIGINS=http://localhost:5173,http://localhost:3000
-
-# Frontend
-VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_ANON_KEY=your-anon-key
+npm run dev:frontend
+npm run dev:backend
 ```
 
-### Supabase Setup
+The Maven Wrapper downloads Maven if it is not already available. Java 21 is still required.
 
-1. Create Supabase project at https://supabase.com
-2. Run SQL script to create tables:
-   ```sql
-   -- Execute sql/init.sql in Supabase SQL editor
-   ```
-3. Get credentials from Supabase dashboard:
-   - API URL (Settings → API)
-   - Anon Key (Settings → API)
-   - Service Role Key (Settings → API)
-   - JWT Secret (Settings → API)
+## Build
 
-4. **Elevated Access (Admin Panel)**:
-   To enable administrative features, execute the additional setup script:
-   ```sql
-   -- Execute sql/admin_setup.sql in Supabase SQL editor
-   ```
-   This enables system-wide log viewing and user management.
+Build both parts from the repository root:
 
-   > [!IMPORTANT]
-   > **Security Note**: The public "Admin" signup option has been removed from the interface to prevent unauthorized administrative accounts. Existing admins can manage roles via the User Management console.
-
-## 🧪 Testing
-
-### Backend Unit Tests
 ```bash
-cd backend
-mvn test
+npm run build:frontend
+npm run build:backend
 ```
 
-Tests cover:
-- AES encryption/decryption consistency
-- Passphrase validation
-- IV randomization
-- Large file handling (10MB+ files)
-- Wrong passphrase scenarios
+The frontend build runs TypeScript project checks before Vite creates `frontend/dist`. The backend build uses Maven and creates its packaged application under `backend/target`.
 
-### Manual Integration Tests
+## Encryption and file handling
 
-1. **Login Flow**
-   - Navigate to http://localhost/login
-   - Create account or sign in with Supabase
-   - Verify redirect to dashboard
+- Passphrases must be at least 8 characters.
+- File encryption uses AES-256-GCM with a random salt and IV. The AES key is derived with PBKDF2-HMAC-SHA256 (100,000 iterations by default; configurable in `backend/src/main/resources/application.yml`).
+- Text encryption uses the same AES-GCM service and returns a Base64 representation of the encrypted payload.
+- Encrypted file objects are stored under an account-specific path in Supabase Storage. The passphrase is not stored with the object.
+- After encrypting a file, keep the downloaded file ID and passphrase. Both are needed to recover it later.
+- Decryption verifies the GCM authentication tag before sending plaintext to the browser. Large file processing uses temporary disk files to keep memory use bounded.
 
-2. **Encryption**
-   - Click "Encrypt File"
-   - Select a file
-   - Enter passphrase (min 8 chars)
-   - Click "Encrypt File"
-   - Verify success message
+This project sends encryption requests to its backend. Deploy it behind HTTPS, keep server credentials private, and choose a strong passphrase. The project does not claim client-side or zero-knowledge encryption.
 
-3. **Decryption**
-   - Click "Decrypt File"
-   - Select previously encrypted file
-   - Enter same passphrase
-   - Click "Decrypt File"
-   - Verify downloaded file matches original
+### Existing stored files
 
-4. **Audit Log**
-   - After encrypt/decrypt, check audit logs
-   - Verify entries show correct user, action, file name
+New file objects are placed under `<Supabase user ID>/<file ID>` to isolate accounts. Files uploaded by older versions were stored at the bucket root and are not read through the new account-scoped path. Back them up and migrate them to the matching account path before relying on this version for those files.
 
-## 📊 Performance Considerations
+## API overview
 
-### File Size Support
-- **Tested**: 1KB to 5GB files
-- **Streaming**: Files processed in 8KB chunks (no memory exhaustion)
-- **Limits**: Configurable via Spring Boot `spring.servlet.multipart.max-file-size`
+The backend base path is `/api`.
 
-### Encryption Performance
-- AES-256-GCM: ~100-200 MB/s (depends on CPU)
-- IV Generation: < 1ms per file
-- Key Derivation (PBKDF2): ~50-100ms per file
+| Method | Path | Purpose | Access |
+| --- | --- | --- | --- |
+| `GET` | `/health` | API health check | Public |
+| `POST` | `/text/encrypt` | Encrypt text | Public |
+| `POST` | `/text/decrypt` | Decrypt text | Public |
+| `POST` | `/encrypt` | Encrypt and store a file | Supabase JWT |
+| `GET` | `/download-encrypted/{fileId}` | Download encrypted file bytes | Supabase JWT, owner path |
+| `POST` | `/decrypt/{fileId}` | Decrypt and download a file | Supabase JWT, owner path |
+| `GET` | `/audit-logs` | Read activity records | Supabase JWT |
+| `GET` | `/signature/generate-keypair` | Generate a signing key pair | Public |
+| `POST` | `/signature/sign` | Sign an uploaded file | Public |
+| `POST` | `/signature/verify` | Verify an uploaded file and signature | Public |
+| `POST` | `/integrity/hash` | Calculate a file hash | Public |
+| `POST` | `/support` | Send feedback | Public |
 
-## 🚨 Troubleshooting
+File encryption, download, decryption, and activity-log API routes require a valid Supabase access token. Admin API routes also require the server-managed `app_metadata.role = "admin"`. The frontend attaches the current session token automatically.
 
-### "Invalid or expired JWT token"
-- Check Supabase credentials in `.env`
-- Verify JWT secret matches Supabase settings
-- Check token expiry (default 1 hour)
+## Docker
 
-### "Decryption failed: Invalid passphrase or corrupted file"
-- Verify correct passphrase entered
-- Ensure file wasn't corrupted during download
-- Check GCM tag validation in logs
+Docker Compose expects the root `.env` file and exposes the frontend on port 80 and the API on port 8080:
 
-### "File upload failed"
-- Check file size (max 5GB)
-- Verify Supabase Storage bucket permissions
-- Check network connectivity
+```bash
+docker compose up --build
+```
 
-### Docker image build fails
-- Ensure Docker & Maven are installed
-- Check Java version (17+)
-- Verify network access to Maven Central
+Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and the backend Supabase values in `.env` before starting. The browser reaches the local API at `http://localhost:8080`.
 
-## 📝 License
+## Troubleshooting
 
-MIT License - See LICENSE file for details
+### The frontend says Supabase is not configured
 
-## 🤝 Contributing
+Create `frontend/.env` from `frontend/.env.example`, fill in the project URL and anon key, and restart Vite. The root `.env` is read by the backend and Docker Compose; Vite reads the frontend environment file.
 
-1. Fork the repository
-2. Create feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit changes (`git commit -m 'Add amazing feature'`)
-4. Push to branch (`git push origin feature/amazing-feature`)
-5. Open Pull Request
+### The API cannot connect to Supabase
 
-## 📧 Support
+Check `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_JWT_SECRET` in the root `.env`. Confirm the private bucket and SQL tables exist. Restart the backend after changing `.env`.
 
-For issues, questions, or suggestions, please open an issue on GitHub or contact the development team.
+### A file cannot be decrypted
 
-## 🗺️ Roadmap
+Use the complete file ID returned during encryption and the exact same passphrase. The file ID must belong to the currently signed-in account. Check that the encrypted file was not altered or truncated.
 
-### Phase 2 (Completed ✅)
-- [x] Text encryption/decryption endpoints
-- [x] File signing and signature verification (Detached & Embedded)
-- [x] File integrity check endpoint
-- [x] Audit log viewer
-- [x] Automatic encrypted file download
+### The browser reports a CORS error
 
-### Phase 3 (Future)
-- [ ] Additional algorithms (RSA, ECC, Twofish, Blowfish)
-- [ ] Batch file encryption
-- [ ] Two-factor authentication
-- [ ] API key management
-- [ ] Mobile app (React Native)
-- [ ] Scheduled encryption tasks
-- [ ] File versioning and history
+Add the frontend origin to `CORS_ALLOWED_ORIGINS`, for example `http://localhost:5173`, then restart Spring Boot.
 
----
+## Repository layout
 
-**Version**: 1.0.0  
-**Last Updated**: April 2026  
-**Status**: Production Ready (MVP)
+```text
+frontend/      React app and Vite configuration
+backend/       Spring Boot API and Maven Wrapper
+sql/           Supabase schema and profile setup
+scripts/       Cross-platform development and Maven launch scripts
+```
+
+## License
+
+No license file is currently included. Contact the repository owner before reusing this project outside the repository.

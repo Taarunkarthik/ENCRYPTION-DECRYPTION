@@ -3,7 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Loader2 } from 'lucide-react';
 
-export const ProtectedRoute: React.FC<{ children: React.ReactNode; adminOnly?: boolean }> = ({ children, adminOnly = false }) => {
+export const ProtectedRoute: React.FC<{ children: React.ReactNode; adminOnly?: boolean; authOnly?: boolean }> = ({ children, adminOnly = false, authOnly = false }) => {
   const { session, role, isLoading, isGuest } = useAuth();
 
   if (isLoading) {
@@ -20,6 +20,10 @@ export const ProtectedRoute: React.FC<{ children: React.ReactNode; adminOnly?: b
 
   if (!session && !isGuest) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (authOnly && isGuest) {
+    return <Navigate to="/" replace />;
   }
 
   if (adminOnly && role !== 'admin') {
