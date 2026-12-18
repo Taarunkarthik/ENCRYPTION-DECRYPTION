@@ -3,6 +3,7 @@ import { useState, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, PenTool, Upload, RefreshCw, Check, Download, AlertCircle, Loader2, ChevronRight, FileCode } from 'lucide-react';
 import api from '../services/api';
+import { getApiErrorMessage } from '../utils/apiError';
 import confetti from 'canvas-confetti';
 
 type Step = 'upload' | 'key' | 'result';
@@ -91,8 +92,8 @@ const SignFilePage = () => {
       const response = await api.get('/signature/generate-keypair');
       setGeneratedKeyPair(response.data);
       setPrivateKey(response.data.privateKey);
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Key generation failed');
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Key generation failed'));
     } finally {
       setIsGeneratingKey(false);
     }
@@ -121,8 +122,8 @@ const SignFilePage = () => {
 
       setResult(response.data);
       setStep('result');
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Signing failed. Check your private key.');
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Signing failed. Check your private key.'));
     } finally {
       setIsLoading(false);
     }

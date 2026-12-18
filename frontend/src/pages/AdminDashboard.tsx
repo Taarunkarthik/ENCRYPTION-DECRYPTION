@@ -28,22 +28,22 @@ const AdminDashboard = () => {
   const [actionFilter, setActionFilter] = useState('ALL');
 
   useEffect(() => {
-    fetchLogs();
-  }, []);
+    let cancelled = false;
 
-  const fetchLogs = async () => {
-    setIsLoading(true);
-    console.log('AdminDashboard: Fetching global audit logs...');
-    try {
-      const response = await api.get('/audit-logs');
-      console.log('AdminDashboard: Response received:', response.data);
-      setLogs(response.data || []);
-    } catch (err: any) {
-      console.error('AdminDashboard: Error fetching logs:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    const loadLogs = async () => {
+      try {
+        const response = await api.get('/audit-logs');
+        if (!cancelled) setLogs(response.data || []);
+      } catch (err) {
+        console.error('AdminDashboard: Error fetching logs:', err);
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+
+    void loadLogs();
+    return () => { cancelled = true; };
+  }, []);
 
   const filteredLogs = logs.filter(log => {
     const matchesSearch = 

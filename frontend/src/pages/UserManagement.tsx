@@ -11,7 +11,9 @@ import {
   CheckCircle2,
   Loader2
 } from 'lucide-react';
-import api from '../services/api';
+import api, { adminService } from '../services/api';
+import { getApiErrorMessage } from '../utils/apiError';
+import { isAdminRole } from '../utils/roles';
 
 interface UserProfile {
   id: string;
@@ -26,27 +28,30 @@ const UserManagement = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
+  const [updatingRoleId, setUpdatingRoleId] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchUsers();
+    let cancelled = false;
+
+    const loadUsers = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+        if (!cancelled) setUsers(data || []);
+      } catch (err) {
+        console.error('Error fetching users:', err);
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+
+    void loadUsers();
+    return () => { cancelled = true; };
   }, []);
-
-  const fetchUsers = async () => {
-    setIsLoading(true);
-    try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-      setUsers(data || []);
-    } catch (err) {
-      console.error('Error fetching users:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const handleDeleteUser = async (userId: string) => {
     if (!window.confirm('Are you sure you want to delete this user? This action cannot be undone.')) return;
@@ -56,11 +61,11 @@ const UserManagement = () => {
       // Call backend to delete from auth.users using authenticated api service
       await api.delete(`/admin/users/${userId}`);
 
-      setUsers(users.filter(u => u.id !== userId));
+      setUsers((current) => current.filter(u => u.id !== userId));
       setStatusMessage({ type: 'success', text: 'User and all associated data removed successfully.' });
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error deleting user:', err);
-      setStatusMessage({ type: 'error', text: err.response?.data?.error || 'Failed to delete user. Admin privileges required.' });
+      setStatusMessage({ type: 'error', text: getApiErrorMessage(err, 'Failed to delete user. Admin privileges required.') });
     } finally {
       setIsDeleting(null);
       setTimeout(() => setStatusMessage(null), 5000);
@@ -68,28 +73,26 @@ const UserManagement = () => {
   };
 
   const toggleUserRole = async (userId: string, currentRole: string) => {
-    const newRole = currentRole.toLowerCase() === 'admin' ? 'user' : 'admin';
+    const newRole = isAdminRole(currentRole) ? 'user' : 'admin';
+    setUpdatingRoleId(userId);
+    setStatusMessage(null);
     try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ role: newRole })
-        .eq('id', userId);
+      const updated = await adminService.updateUserRole(userId, newRole);
 
-      if (error) throw error;
-
-      setUsers(users.map(u => u.id === userId ? { ...u, role: newRole } : u));
-      setStatusMessage({ type: 'success', text: `User role updated to ${newRole}.` });
-    } catch (err: any) {
+      setUsers((current) => current.map(u => u.id === userId ? { ...u, role: updated.role } : u));
+      setStatusMessage({ type: 'success', text: `User role updated to ${updated.role}.` });
+    } catch (err) {
       console.error('Error updating role:', err);
-      setStatusMessage({ type: 'error', text: 'Failed to update user role.' });
+      setStatusMessage({ type: 'error', text: getApiErrorMessage(err, 'Failed to update user role.') });
     } finally {
+      setUpdatingRoleId(null);
       setTimeout(() => setStatusMessage(null), 5000);
     }
   };
 
   const filteredUsers = users.filter(user => 
     user.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    user.role.toLowerCase().includes(searchTerm.toLowerCase())
+    (user.role || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
@@ -175,7 +178,7 @@ const UserManagement = () => {
                   </div>
                   
                   <span className={`px-3 py-1 text-[10px] font-black uppercase tracking-widest border ${
-                    user.role?.toLowerCase() === 'admin' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' : 'bg-white/5 text-muted border-sharp'
+                    isAdminRole(user.role) ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' : 'bg-white/5 text-muted border-sharp'
                   }`}>
                     {user.role}
                   </span>
@@ -195,14 +198,18 @@ const UserManagement = () => {
                 <div className="flex gap-4 relative z-10">
                   <button 
                     onClick={() => toggleUserRole(user.id, user.role)}
-                    className="flex-1 border border-sharp bg-white/5 hover:bg-blue-600 hover:text-white text-blue-500 font-black py-4 transition-all flex items-center justify-center gap-2 group-hover:shadow-lg active:scale-95 text-[10px] uppercase tracking-widest"
+                    disabled={updatingRoleId === user.id}
+                    className="flex-1 border border-sharp bg-white/5 hover:bg-blue-600 hover:text-white text-blue-500 font-black py-4 transition-all flex items-center justify-center gap-2 group-hover:shadow-lg active:scale-95 text-[10px] uppercase tracking-widest disabled:opacity-50 disabled:cursor-wait"
                   >
-                    <Shield className="w-4 h-4" /> 
-                    {user.role?.toLowerCase() === 'admin' ? 'Revoke_Access' : 'Elevate_Access'}
+                    {updatingRoleId === user.id ? (
+                      <><Loader2 className="w-4 h-4 animate-spin" /> Updating...</>
+                    ) : (
+                      <><Shield className="w-4 h-4" /> {isAdminRole(user.role) ? 'Revoke_Access' : 'Elevate_Access'}</>
+                    )}
                   </button>
                   <button 
                     onClick={() => handleDeleteUser(user.id)}
-                    disabled={user.role?.toLowerCase() === 'admin' || isDeleting === user.id}
+                    disabled={isAdminRole(user.role) || isDeleting === user.id}
                     className="w-16 border border-red-500/20 bg-red-600/10 hover:bg-red-600 hover:text-white text-red-500 font-black py-4 transition-all flex items-center justify-center disabled:opacity-10 active:scale-95"
                   >
                     {isDeleting === user.id ? (

@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { isAdminRole } from '../utils/roles';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -25,7 +26,7 @@ interface SidebarProps {
 
 const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
   const { user, role, isGuest } = useAuth();
-  const isAdmin = role?.toLowerCase() === 'admin';
+  const isAdmin = isAdminRole(role);
   const accountLabel = isGuest ? 'Guest workspace' : user?.email || 'Signed in';
 
   const tools = [

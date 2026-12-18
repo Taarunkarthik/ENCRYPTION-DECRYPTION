@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { ClipboardList, ArrowLeft, Loader2, AlertCircle, FileType, ShieldAlert, UserPlus, RefreshCcw, ArrowRight } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
+import { getApiErrorMessage } from '../utils/apiError';
+import { isAdminRole } from '../utils/roles';
 
 interface AuditLog {
   id: string;
@@ -14,40 +16,53 @@ interface AuditLog {
 }
 
 const AuditLogPage = () => {
-  const [logs, setLogs] = useState<AuditLog[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const { isGuest, role } = useAuth();
-  const isAdmin = role?.toLowerCase() === 'admin';
+  const [logs, setLogs] = useState<AuditLog[]>([]);
+  const [isLoading, setIsLoading] = useState(!isGuest);
+  const [error, setError] = useState<string | null>(null);
+  const isAdmin = isAdminRole(role);
 
-  useEffect(() => {
-    if (!isGuest) {
-      fetchLogs();
-    } else {
-      setIsLoading(false);
+  const fetchLogs = async (showSpinner = false) => {
+    if (showSpinner) {
+      setIsLoading(true);
+      setError(null);
     }
-  }, [isGuest, role]);
-
-  const fetchLogs = async () => {
-    setIsLoading(true);
-    setError(null);
     try {
-      console.log('Initiating audit log retrieval via backend API...');
-      
       // Use backend API instead of direct Supabase fetch
       // This allows the backend to handle role-based logic (Admins see all, Users see own)
       const response = await api.get('/audit-logs');
-      
       setLogs(response.data || []);
-      console.log(`Fetch sequence complete. Retrieved ${response.data?.length || 0} records.`);
-    } catch (err: any) {
+      setError(null);
+    } catch (err) {
       console.error('CRITICAL_FETCH_FAILURE:', err);
-      const errorMessage = err.response?.data?.error || err.message || 'Failed to fetch audit logs.';
-      setError(errorMessage);
+      setError(getApiErrorMessage(err, 'Failed to fetch audit logs.'));
     } finally {
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (isGuest) return;
+    let cancelled = false;
+
+    const loadLogs = async () => {
+      try {
+        const response = await api.get('/audit-logs');
+        if (!cancelled) {
+          setLogs(response.data || []);
+          setError(null);
+        }
+      } catch (err) {
+        console.error('CRITICAL_FETCH_FAILURE:', err);
+        if (!cancelled) setError(getApiErrorMessage(err, 'Failed to fetch audit logs.'));
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+
+    void loadLogs();
+    return () => { cancelled = true; };
+  }, [isGuest, role]);
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleString(undefined, {
@@ -118,7 +133,7 @@ const AuditLogPage = () => {
             </div>
           </div>
           <button 
-            onClick={fetchLogs}
+            onClick={() => void fetchLogs(true)}
             disabled={isLoading || isGuest}
             className="px-6 py-3 border border-sharp bg-white/5 hover:bg-blue-600/10 text-xs font-bold transition-all flex items-center gap-2 text-muted hover:text-blue-500 uppercase tracking-widest active:scale-95 disabled:opacity-30"
           >
@@ -135,7 +150,7 @@ const AuditLogPage = () => {
               <p className="text-sm font-bold tech-font tracking-tight uppercase mb-1">Retrieval_Failure</p>
               <p className="text-xs font-semibold opacity-80 leading-relaxed">{error}</p>
               <button 
-                onClick={fetchLogs}
+                onClick={() => void fetchLogs(true)}
                 className="mt-4 text-[10px] font-black text-red-400 hover:text-white uppercase tracking-widest border border-red-500/30 px-3 py-1 hover:bg-red-500/20 transition-all"
               >
                 Retry_Protocol
@@ -261,7 +276,7 @@ const AuditLogPage = () => {
                 try {
                   const res = await api.get('/admin/status');
                   alert(`BACKEND_STATUS: ${JSON.stringify(res.data, null, 2)}`);
-                } catch (e) {
+                } catch {
                   alert(`BACKEND_OFFLINE: Could not reach status endpoint.`);
                 }
               }}

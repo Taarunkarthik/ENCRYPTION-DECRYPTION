@@ -1,33 +1,27 @@
 import { Link, useLocation } from 'react-router-dom';
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { FileDown, Unlock, ArrowLeft, Loader2, Download, AlertCircle, Eye, EyeOff } from 'lucide-react';
+import axios from 'axios';
 import api from '../services/api';
+import { getApiErrorMessage } from '../utils/apiError';
 import ConfirmModal from '../components/ConfirmModal';
 import confetti from 'canvas-confetti';
 
 const FileDecryptionPage = () => {
-  const [fileId, setFileId] = useState('');
+  const location = useLocation();
+  const [fileId, setFileId] = useState(() => new URLSearchParams(location.search).get('id') || '');
   const [passphrase, setPassphrase] = useState('');
   const [showPassphrase, setShowPassphrase] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [showConfirm, setShowConfirm] = useState(false);
-  const location = useLocation();
 
   const normalizeFileId = (value: string) => {
     const trimmed = value.trim();
     const encryptedFileMatch = trimmed.match(/(encrypted_[0-9a-fA-F-]{36}(?:\.[a-zA-Z0-9]{1,10})?\.bin)/);
     return encryptedFileMatch ? encryptedFileMatch[1] : trimmed;
   };
-
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const id = params.get('id');
-    if (id) {
-      setFileId(id);
-    }
-  }, [location]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,8 +95,8 @@ const FileDecryptionPage = () => {
       setFileId('');
       setPassphrase('');
       setProgress(0);
-    } catch (err: any) {
-      if (err.response && err.response.data instanceof Blob) {
+    } catch (err) {
+      if (axios.isAxiosError(err) && err.response?.data instanceof Blob) {
         const text = await err.response.data.text();
         try {
           const jsonError = JSON.parse(text);
@@ -111,7 +105,7 @@ const FileDecryptionPage = () => {
           setError('Failed to decrypt file. Check your File ID and passphrase.');
         }
       } else {
-        setError(err.response?.data?.error || 'Failed to decrypt file. Please try again.');
+        setError(getApiErrorMessage(err, 'Failed to decrypt file. Please try again.'));
       }
     } finally {
       setIsLoading(false);

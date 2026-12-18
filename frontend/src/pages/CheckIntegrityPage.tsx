@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Activity, Upload, AlertCircle, Loader2, Copy, Check, RefreshCw } from 'lucide-react';
 import api from '../services/api';
+import { getApiErrorMessage } from '../utils/apiError';
 import confetti from 'canvas-confetti';
 
 interface HashResult {
@@ -73,8 +74,8 @@ const CheckIntegrityPage = () => {
       const response = await api.post('/integrity/hash', formData, {
       });
       setResult(response.data);
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Hash computation failed');
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Hash computation failed'));
     } finally {
       setIsLoading(false);
     }

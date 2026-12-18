@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { textService } from '../services/api';
+import { getApiErrorMessage } from '../utils/apiError';
 import { Lock, Copy, ArrowLeft, Eye, EyeOff, Loader2, AlertCircle, CheckCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import PassphraseStrength from '../components/PassphraseStrength';
@@ -24,8 +25,8 @@ const TextEncryptionPage = () => {
       setLoading(true);
       const response = await textService.encryptText(text, passphrase);
       setEncryptedText(response.encryptedTextBase64);
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to encrypt text. Please try again.');
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Failed to encrypt text. Please try again.'));
     } finally {
       setLoading(false);
     }

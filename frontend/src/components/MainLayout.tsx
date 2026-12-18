@@ -22,7 +22,6 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
 
   React.useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
-    if (window.innerWidth < 1024) setIsSidebarOpen(false);
   }, [location.pathname]);
 
   const toggleSidebar = () => setIsSidebarOpen((open) => !open);

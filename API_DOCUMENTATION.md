@@ -233,3 +233,29 @@ Note: `POST /api/support` accepts both authenticated users and guests.
     "status": "IN_PROGRESS"
   }
   ```
+
+### 4. Update User Role (Admin Panel)
+`PATCH /api/admin/users/{userId}/role`
+- **Description**: Updates a user's role. Writes `app_metadata.role` through the Supabase Auth admin API (this is what `JwtFilter` reads for authorization) and mirrors the value into `profiles.role` for UI display. Existing sessions pick up the new role on their next token refresh.
+- **Auth**: Required, `ROLE_ADMIN` (Bearer token of an admin user).
+- **Content-Type**: `application/json`
+- **Path parameter**: `userId` — Supabase user UUID.
+- **Body**:
+  ```json
+  {
+    "role": "admin"
+  }
+  ```
+- **Allowed role values**: `admin`, `user` (case-insensitive; normalized to lowercase)
+- **Response**: `200 OK`
+  ```json
+  {
+    "userId": "123e4567-e89b-12d3-a456-426614174000",
+    "role": "admin"
+  }
+  ```
+- **Errors**:
+  - `400 Bad Request` — missing/blank role or an unsupported role value (`{"error": "Invalid role. Allowed values: admin, user"}`), or a malformed user ID.
+  - `403 Forbidden` — caller is not an admin.
+  - `404 Not Found` — the user does not exist in Supabase Auth (`{"error": "User not found: <userId>"}`).
+  - `500 Internal Server Error` — Supabase update failed.

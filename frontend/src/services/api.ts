@@ -17,8 +17,8 @@ api.interceptors.request.use(async (config) => {
     config.headers.Authorization = `Bearer ${session.access_token}`;
   }
   if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
-    delete (config.headers as any)['Content-Type'];
-    delete (config.headers as any)['content-type'];
+    config.headers.delete('Content-Type');
+    config.headers.delete('content-type');
   }
   return config;
 }, (error) => {
@@ -50,6 +50,27 @@ export const textService = {
   },
   decryptText: async (encryptedTextBase64: string, passphrase: string) => {
     const response = await api.post('/text/decrypt', { encryptedTextBase64, passphrase });
+    return response.data;
+  },
+};
+
+export type AdminRole = 'admin' | 'user';
+
+export interface AdminUserRoleResponse {
+  userId: string;
+  role: AdminRole;
+}
+
+export const adminService = {
+  /**
+   * Updates the server-managed role (Supabase app_metadata) for a user.
+   * PATCH /api/admin/users/{userId}/role
+   */
+  updateUserRole: async (userId: string, role: AdminRole): Promise<AdminUserRoleResponse> => {
+    const response = await api.patch<AdminUserRoleResponse>(
+      `/admin/users/${encodeURIComponent(userId)}/role`,
+      { role },
+    );
     return response.data;
   },
 };

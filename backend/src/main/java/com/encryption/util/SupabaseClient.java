@@ -1,6 +1,7 @@
 package com.encryption.util;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.encryption.exception.UserNotFoundException;
 import okhttp3.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -360,6 +361,39 @@ public class SupabaseClient {
             if (!response.isSuccessful()) {
                 String errorBody = response.body() != null ? response.body().string() : "No error body";
                 throw new IOException("Failed to delete user from Auth: " + response.message() + " - " + errorBody);
+            }
+        }
+    }
+
+    /**
+     * Updates a user's app_metadata in Supabase Auth (requires service role key).
+     * app_metadata is server-managed and is what JwtFilter reads for role-based access control.
+     */
+    public void updateUserAppMetadata(String userId, Map<String, Object> appMetadata) throws IOException {
+        ensureConfigured("updating user metadata");
+        String url = supabaseUrl + "/auth/v1/admin/users/" + userId;
+
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("app_metadata", appMetadata);
+
+        String jsonData = objectMapper.writeValueAsString(payload);
+        RequestBody body = RequestBody.create(jsonData, MediaType.parse("application/json"));
+
+        Request request = new Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer " + serviceRoleKey)
+            .header("apikey", serviceRoleKey)
+            .header("Content-Type", "application/json")
+            .put(body)
+            .build();
+
+        try (Response response = httpClient.newCall(request).execute()) {
+            if (response.code() == 404) {
+                throw new UserNotFoundException("User not found: " + userId);
+            }
+            if (!response.isSuccessful()) {
+                String errorBody = response.body() != null ? response.body().string() : "No error body";
+                throw new IOException("Failed to update user metadata: " + response.message() + " - " + errorBody);
             }
         }
     }

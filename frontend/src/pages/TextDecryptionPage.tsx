@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { textService } from '../services/api';
+import { getApiErrorMessage } from '../utils/apiError';
 import { Unlock, Copy, ArrowLeft, Eye, EyeOff, Loader2, AlertCircle, CheckCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -24,8 +25,8 @@ const TextDecryptionPage = () => {
       setLoading(true);
       const response = await textService.decryptText(encryptedText, passphrase);
       setDecryptedText(response.decryptedText);
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Decryption failed. Invalid passphrase or corrupted data.');
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Decryption failed. Invalid passphrase or corrupted data.'));
     } finally {
       setLoading(false);
     }

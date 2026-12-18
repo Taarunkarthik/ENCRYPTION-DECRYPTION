@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowRight, Loader2, LockKeyhole, Mail } from 'lucide-react';
 import { hasSupabaseConfig, supabase } from '../services/supabaseClient';
+import { isAdminRole } from '../utils/roles';
 import AuthLayout from '../components/AuthLayout';
 
 const AdminLogin = () => {
@@ -29,7 +30,7 @@ const AdminLogin = () => {
       if (!data.user) throw new Error('Could not verify the signed-in account.');
 
       const role = data.user.app_metadata?.role;
-      if (role?.toLowerCase() !== 'admin') {
+      if (!isAdminRole(role)) {
         await supabase.auth.signOut();
         throw new Error('This account does not have administrator access.');
       }

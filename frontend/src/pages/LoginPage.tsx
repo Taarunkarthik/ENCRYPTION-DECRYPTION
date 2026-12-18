@@ -4,6 +4,7 @@ import { AlertCircle, ArrowRight, Loader2, LockKeyhole, Mail, UserRound } from '
 import { useAuth } from '../contexts/AuthContext';
 import { hasSupabaseConfig, supabase } from '../services/supabaseClient';
 import api from '../services/api';
+import { isAdminRole } from '../utils/roles';
 import AuthLayout from '../components/AuthLayout';
 
 const LoginPage = () => {
@@ -53,7 +54,7 @@ const LoginPage = () => {
 
         const trustedRole = data.user.app_metadata?.role;
         const role = typeof trustedRole === 'string' ? trustedRole : 'user';
-        navigate(role.toLowerCase() === 'admin' ? '/admin/dashboard' : '/');
+        navigate(isAdminRole(role) ? '/admin/dashboard' : '/');
       }
     } catch (loginError) {
       setError(loginError instanceof Error ? loginError.message : 'Sign-in failed. Please try again.');

@@ -171,11 +171,10 @@ public class FileControllerTest {
     }
 
     @Test
-    void unauthenticatedAccess_RedirectOrOk() throws Exception {
-        // Since JwtFilter now allows unauthenticated requests to pass as "anonymous-user"
-        // for public access (if permitted by SecurityConfig), we check for the actual 
-        // behavior of the security filter.
+    void unauthenticatedAccess_Forbidden() throws Exception {
+        // /api/audit-logs is protected by SecurityConfig (.authenticated()), so a request
+        // without a bearer token must be rejected rather than served.
         mockMvc.perform(get("/api/audit-logs"))
-                .andExpect(status().isOk()); // SecurityConfig has .permitAll() currently
+                .andExpect(status().isForbidden());
     }
 }
