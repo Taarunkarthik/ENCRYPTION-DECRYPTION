@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import PassphraseStrength, { getPassphraseStrength } from '../PassphraseStrength';
+import PassphraseStrength from '../PassphraseStrength';
+import { getPassphraseStrength } from '../../utils/passphraseStrength';
 
 describe('PassphraseStrength Logic', () => {
   it('should return weak for short passphrases', () => {

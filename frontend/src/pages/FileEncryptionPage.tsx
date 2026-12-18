@@ -1,8 +1,9 @@
 
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { ShieldCheck, Upload, AlertCircle, RefreshCw, Loader2, Key, Eye, EyeOff, Lock, ArrowLeft, FileCode } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
+import { getApiErrorMessage } from '../utils/apiError';
 import PassphraseStrength from '../components/PassphraseStrength';
 import ConfirmModal from '../components/ConfirmModal';
 
@@ -18,6 +19,8 @@ type EncryptionApiResponse = {
   message?: string;
   timestamp?: number;
 };
+
+type EncryptionSuccess = EncryptionApiResponse & { fileId: string };
 
 
 const formatBytes = (bytes: number) => {
@@ -37,7 +40,7 @@ const FileEncryptionPage = () => {
   const [isLoading, setIsLoading] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<any>(null);
+  const [success, setSuccess] = useState<EncryptionSuccess | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [algorithm, setAlgorithm] = useState('AES-256-GCM');
@@ -87,12 +90,12 @@ const FileEncryptionPage = () => {
     }
   };
 
-  const handleDrop = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDragging(false);
     const dropped = e.dataTransfer.files[0];
     if (dropped) handleFileSelect(dropped);
-  }, []);
+  };
 
   const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -177,8 +180,8 @@ const FileEncryptionPage = () => {
       setConfirmPassphrase('');
 
       if (fileInputRef.current) fileInputRef.current.value = '';
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'PROTOCOL_FAILURE: ENCRYPTION_ERROR');
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'PROTOCOL_FAILURE: ENCRYPTION_ERROR'));
     } finally {
       setIsLoading(false);
     }

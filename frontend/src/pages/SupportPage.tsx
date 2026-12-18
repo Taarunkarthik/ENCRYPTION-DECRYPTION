@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { Mail, MessageSquare, Send, ArrowLeft, ShieldCheck, Loader2, User, HelpCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
+import { getApiErrorMessage } from '../utils/apiError';
 
 const SupportPage = () => {
   const { user, isGuest } = useAuth();
@@ -32,8 +33,8 @@ const SupportPage = () => {
       if (isGuest) {
         setEmail('');
       }
-    } catch (err: any) {
-      setErrorMessage(err?.response?.data?.error || 'Failed to submit feedback. Please try again.');
+    } catch (err) {
+      setErrorMessage(getApiErrorMessage(err, 'Failed to submit feedback. Please try again.'));
     } finally {
       setIsSubmitting(false);
     }

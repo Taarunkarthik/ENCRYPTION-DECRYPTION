@@ -22,6 +22,11 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 public class FileServiceTest {
 
+    // FileService enforces the storage contract: userId must be a UUID and fileId must follow
+    // the generated naming scheme (encrypted_|hp_ + UUID + optional extension + .bin[_decoy]).
+    private static final String USER_ID = "123e4567-e89b-12d3-a456-426614174000";
+    private static final String FILE_ID = "encrypted_123e4567-e89b-12d3-a456-426614174000.bin";
+
     @Mock
     private SupabaseClient supabaseClient;
 
@@ -49,7 +54,7 @@ public class FileServiceTest {
 
         doNothing().when(supabaseClient).uploadFile(anyString(), anyString(), any(byte[].class));
 
-        String fileId = fileService.encryptAndUploadFile(content, "doc.txt", "StrongPass123!", "user-001");
+        String fileId = fileService.encryptAndUploadFile(content, "doc.txt", "StrongPass123!", USER_ID);
 
         assertNotNull(fileId, "File ID should not be null");
         assertTrue(fileId.startsWith("encrypted_"), "File ID should start with 'encrypted_'");
@@ -63,8 +68,8 @@ public class FileServiceTest {
 
         doNothing().when(supabaseClient).uploadFile(anyString(), anyString(), any(byte[].class));
 
-        String fileId1 = fileService.encryptAndUploadFile(content, "f1.txt", "Passphrase123!", "user-001");
-        String fileId2 = fileService.encryptAndUploadFile(content, "f2.txt", "Passphrase123!", "user-001");
+        String fileId1 = fileService.encryptAndUploadFile(content, "f1.txt", "Passphrase123!", USER_ID);
+        String fileId2 = fileService.encryptAndUploadFile(content, "f2.txt", "Passphrase123!", USER_ID);
 
         assertNotEquals(fileId1, fileId2, "Each encryption should generate a unique file ID");
     }
@@ -76,9 +81,9 @@ public class FileServiceTest {
 
         doNothing().when(supabaseClient).uploadFile(anyString(), anyString(), any(byte[].class));
 
-        String pdfFileId = fileService.encryptAndUploadFile(content, "slides.pdf", "Passphrase123!", "user-001");
-        String docxFileId = fileService.encryptAndUploadFile(content, "report.docx", "Passphrase123!", "user-001");
-        String pptxFileId = fileService.encryptAndUploadFile(content, "deck.pptx", "Passphrase123!", "user-001");
+        String pdfFileId = fileService.encryptAndUploadFile(content, "slides.pdf", "Passphrase123!", USER_ID);
+        String docxFileId = fileService.encryptAndUploadFile(content, "report.docx", "Passphrase123!", USER_ID);
+        String pptxFileId = fileService.encryptAndUploadFile(content, "deck.pptx", "Passphrase123!", USER_ID);
 
         assertTrue(pdfFileId.matches("encrypted_[0-9a-fA-F-]{36}\\.pdf\\.bin"));
         assertTrue(docxFileId.matches("encrypted_[0-9a-fA-F-]{36}\\.docx\\.bin"));
@@ -92,7 +97,7 @@ public class FileServiceTest {
 
         doNothing().when(supabaseClient).uploadFile(anyString(), anyString(), any(byte[].class));
 
-        fileService.encryptAndUploadFile(content, "test.txt", "ValidPass123!", "user-007");
+        fileService.encryptAndUploadFile(content, "test.txt", "ValidPass123!", USER_ID);
 
         verify(supabaseClient, times(1))
                 .uploadFile(eq("encrypted_bucket"), anyString(), any(byte[].class));
@@ -104,7 +109,7 @@ public class FileServiceTest {
         byte[] content = "Some content".getBytes();
 
         assertThrows(IllegalArgumentException.class, () ->
-                fileService.encryptAndUploadFile(content, "file.txt", "short", "user-001"),
+                fileService.encryptAndUploadFile(content, "file.txt", "short", USER_ID),
                 "Short passphrase must be rejected");
     }
 
@@ -114,7 +119,7 @@ public class FileServiceTest {
         byte[] content = "Some content".getBytes();
 
         assertThrows(IllegalArgumentException.class, () ->
-                fileService.encryptAndUploadFile(content, "file.txt", null, "user-001"),
+                fileService.encryptAndUploadFile(content, "file.txt", null, USER_ID),
                 "Null passphrase must be rejected");
     }
 
@@ -135,7 +140,7 @@ public class FileServiceTest {
                 .thenReturn(storedBytes);
 
         // 3. Decrypt via service
-        byte[] decrypted = fileService.downloadAndDecryptFile("encrypted_someid.bin", passphrase, "user-001");
+        byte[] decrypted = fileService.downloadAndDecryptFile(FILE_ID, passphrase, USER_ID);
 
         assertArrayEquals(originalContent, decrypted, "Decrypted content must equal original");
     }
@@ -153,7 +158,7 @@ public class FileServiceTest {
         when(supabaseClient.downloadFile(anyString(), anyString())).thenReturn(storedBytes);
 
         assertThrows(Exception.class, () ->
-                fileService.downloadAndDecryptFile("some-file.bin", wrongPassphrase, "user-001"),
+                fileService.downloadAndDecryptFile(FILE_ID, wrongPassphrase, USER_ID),
                 "Wrong passphrase should cause decryption to fail");
     }
 
@@ -163,7 +168,7 @@ public class FileServiceTest {
         when(supabaseClient.downloadFile(anyString(), anyString())).thenReturn(null);
 
         assertThrows(IllegalArgumentException.class, () ->
-                fileService.downloadAndDecryptFile("nonexistent.bin", "Passphrase123!", "user-001"),
+                fileService.downloadAndDecryptFile(FILE_ID, "Passphrase123!", USER_ID),
                 "Missing file should throw IllegalArgumentException");
     }
 
@@ -175,7 +180,7 @@ public class FileServiceTest {
         when(supabaseClient.downloadFile(anyString(), anyString())).thenReturn(tooShort);
 
         assertThrows(IllegalArgumentException.class, () ->
-                fileService.downloadAndDecryptFile("corrupt.bin", "Passphrase123!", "user-001"),
+                fileService.downloadAndDecryptFile(FILE_ID, "Passphrase123!", USER_ID),
                 "Payload shorter than 48 bytes should be rejected");
     }
 
@@ -214,10 +219,26 @@ public class FileServiceTest {
     // ─── validateFileOwnership ────────────────────────────────────────────────
 
     @Test
-    @DisplayName("validateFileOwnership — currently returns true (stub)")
-    public void testValidateFileOwnership_returnsTrue() {
-        // Ownership validation is a stub — verify the expected stub behaviour
-        assertTrue(fileService.validateFileOwnership("any-file-id", "any-user-id"),
-                "Ownership stub should return true");
+    @DisplayName("validateFileOwnership — accepts a generated file ID with a UUID user ID")
+    public void testValidateFileOwnership_validFormats() {
+        assertTrue(fileService.validateFileOwnership(FILE_ID, USER_ID),
+                "A file ID matching the storage contract and a UUID user ID must be accepted");
+        assertTrue(fileService.validateFileOwnership(
+                        "encrypted_123e4567-e89b-12d3-a456-426614174000.pdf.bin", USER_ID),
+                "A file ID with a safe source extension must be accepted");
+        assertTrue(fileService.validateFileOwnership(
+                        "hp_123e4567-e89b-12d3-a456-426614174000.bin_decoy", USER_ID),
+                "A honey-pot decoy file ID must be accepted");
+    }
+
+    @Test
+    @DisplayName("validateFileOwnership — rejects malformed file IDs and non-UUID user IDs")
+    public void testValidateFileOwnership_invalidFormats() {
+        assertFalse(fileService.validateFileOwnership("any-file-id", USER_ID),
+                "Arbitrary file IDs must be rejected");
+        assertFalse(fileService.validateFileOwnership(FILE_ID, "user-001"),
+                "Non-UUID user IDs must be rejected");
+        assertFalse(fileService.validateFileOwnership(FILE_ID, null),
+                "Null user IDs must be rejected");
     }
 }

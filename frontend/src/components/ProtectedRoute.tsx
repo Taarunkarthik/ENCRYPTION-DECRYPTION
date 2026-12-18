@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { isAdminRole } from '../utils/roles';
 import { Loader2 } from 'lucide-react';
 
 export const ProtectedRoute: React.FC<{ children: React.ReactNode; adminOnly?: boolean; authOnly?: boolean }> = ({ children, adminOnly = false, authOnly = false }) => {
@@ -26,7 +27,7 @@ export const ProtectedRoute: React.FC<{ children: React.ReactNode; adminOnly?: b
     return <Navigate to="/" replace />;
   }
 
-  if (adminOnly && role !== 'admin') {
+  if (adminOnly && !isAdminRole(role)) {
     return <Navigate to="/" replace />;
   }
 

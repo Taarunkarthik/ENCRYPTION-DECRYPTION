@@ -12,10 +12,7 @@ const SessionWarning = () => {
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
-    if (!session) {
-      setSecondsLeft(null);
-      return;
-    }
+    if (!session) return;
 
     const checkSession = () => {
       const expiresAt = session.expires_at; // Unix timestamp in seconds
@@ -63,7 +60,7 @@ const SessionWarning = () => {
     return `${m}:${String(s).padStart(2, '0')}`;
   };
 
-  if (dismissed || secondsLeft === null) return null;
+  if (!session || dismissed || secondsLeft === null) return null;
 
   return (
     <div className="fixed top-4 right-4 z-50 max-w-sm w-full">

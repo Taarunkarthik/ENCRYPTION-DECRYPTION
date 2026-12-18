@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ShieldCheck, Upload, AlertCircle, Loader2, CheckCircle, XCircle } from 'lucide-react';
 import api from '../services/api';
+import { getApiErrorMessage } from '../utils/apiError';
 import confetti from 'canvas-confetti';
 import FileIcon from '../components/FileIcon';
 
@@ -59,8 +60,8 @@ const VerifySignaturePage = () => {
       const response = await api.post('/signature/verify', formData, {
       });
       setResult(response.data);
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Verification failed. Please check your inputs.');
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Verification failed. Please check your inputs.'));
     } finally {
       setIsLoading(false);
     }

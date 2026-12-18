@@ -1,7 +1,10 @@
 package com.encryption.controller;
 
+import com.encryption.dto.RoleUpdateRequest;
 import com.encryption.dto.SupportFeedbackDTO;
 import com.encryption.dto.SupportFeedbackStatusUpdateRequest;
+import com.encryption.exception.UserNotFoundException;
+import com.encryption.service.AdminService;
 import com.encryption.service.SupportFeedbackService;
 import com.encryption.util.SupabaseClient;
 import jakarta.validation.Valid;
@@ -19,10 +22,12 @@ public class AdminController {
 
     private final SupabaseClient supabaseClient;
     private final SupportFeedbackService supportFeedbackService;
+    private final AdminService adminService;
 
-    public AdminController(SupabaseClient supabaseClient, SupportFeedbackService supportFeedbackService) {
+    public AdminController(SupabaseClient supabaseClient, SupportFeedbackService supportFeedbackService, AdminService adminService) {
         this.supabaseClient = supabaseClient;
         this.supportFeedbackService = supportFeedbackService;
+        this.adminService = adminService;
     }
 
     @GetMapping("/feedback")
@@ -50,6 +55,26 @@ public class AdminController {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.status(500).body(Map.of("error", "Failed to update feedback status: " + e.getMessage()));
+        }
+    }
+
+    @PatchMapping("/users/{userId}/role")
+    public ResponseEntity<?> updateUserRole(
+        @PathVariable String userId,
+        @Valid @RequestBody RoleUpdateRequest request
+    ) {
+        try {
+            String updatedRole = adminService.updateUserRole(userId, request.getRole());
+            return ResponseEntity.ok(Map.of(
+                "userId", userId,
+                "role", updatedRole
+            ));
+        } catch (UserNotFoundException e) {
+            return ResponseEntity.status(404).body(Map.of("error", e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", "Failed to update user role: " + e.getMessage()));
         }
     }
 

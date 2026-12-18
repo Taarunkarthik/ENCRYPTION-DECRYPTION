@@ -8,6 +8,7 @@ import {
   Mail,
 } from 'lucide-react';
 import api from '../services/api';
+import { getApiErrorMessage } from '../utils/apiError';
 
 interface FeedbackEntry {
   id: string;
@@ -39,30 +40,34 @@ const AdminFeedback = () => {
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchFeedback();
-  }, []);
+    let cancelled = false;
 
-  const fetchFeedback = async () => {
-    setIsLoading(true);
-    setError('');
-    try {
-      const response = await api.get('/admin/feedback');
-      const normalized: FeedbackEntry[] = (response.data || []).map((item: FeedbackApiEntry) => ({
-        id: item.id || '',
-        userId: item.userId ?? item.user_id ?? null,
-        email: item.email || '',
-        subject: item.subject || '(No Subject)',
-        message: item.message || '',
-        status: item.status || 'OPEN',
-        createdAt: item.createdAt ?? item.created_at ?? '',
-      }));
-      setEntries(normalized);
-    } catch (err: any) {
-      setError(err?.response?.data?.error || 'Failed to load feedback.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    const loadFeedback = async () => {
+      try {
+        const response = await api.get('/admin/feedback');
+        const normalized: FeedbackEntry[] = (response.data || []).map((item: FeedbackApiEntry) => ({
+          id: item.id || '',
+          userId: item.userId ?? item.user_id ?? null,
+          email: item.email || '',
+          subject: item.subject || '(No Subject)',
+          message: item.message || '',
+          status: item.status || 'OPEN',
+          createdAt: item.createdAt ?? item.created_at ?? '',
+        }));
+        if (!cancelled) {
+          setEntries(normalized);
+          setError('');
+        }
+      } catch (err) {
+        if (!cancelled) setError(getApiErrorMessage(err, 'Failed to load feedback.'));
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+
+    void loadFeedback();
+    return () => { cancelled = true; };
+  }, []);
 
   const formatTimestamp = (value: string) => {
     if (!value) return 'UNKNOWN_TIME';
@@ -103,8 +108,8 @@ const AdminFeedback = () => {
           entry.id === entryId ? { ...entry, status: updatedStatus } : entry
         )
       );
-    } catch (err: any) {
-      setError(err?.response?.data?.error || err?.message || 'Failed to update feedback status.');
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Failed to update feedback status.'));
     } finally {
       setUpdatingId(null);
     }
